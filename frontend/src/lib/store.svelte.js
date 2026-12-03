@@ -197,7 +197,10 @@ function onChanged() {
   sseTimer = setTimeout(() => { sseTimer = null; refresh(); }, 150);
 }
 
-const LIST_IDS = ['inbox', 'today', 'upcoming', 'anytime', 'someday', 'logbook', 'trash'];
+const LIST_IDS = ['inbox', 'today', 'upcoming', 'anytime', 'someday', 'logbook', 'trash', 'repeating',
+  'tomorrow', 'deadlines', 'projects', 'logged-projects'];
+/** Lists that sort themselves, where a new to-do could not be shown: it goes to the Inbox. */
+const ELSEWHERE = new Set(['logbook', 'trash', 'repeating', 'tomorrow', 'deadlines', 'projects', 'logged-projects']);
 
 /** The path a view lives at: /today, /project/<id>, /area/<id>. */
 export function viewPath(v) {
@@ -657,7 +660,7 @@ export async function createTodo(extra = {}, opts = {}) {
     } else if (v.id === 'anytime' && sel) {
       if (sel.projectId) { body.projectId = sel.projectId; if (sel.headingId) body.headingId = sel.headingId; }
       else if (sel.areaId) body.areaId = sel.areaId;
-    } else if (v.id === 'logbook' || v.id === 'trash') {
+    } else if (ELSEWHERE.has(v.id)) {
       body.inbox = true;
     }
   }
@@ -678,7 +681,7 @@ export async function createTodo(extra = {}, opts = {}) {
       await refresh();
       try { await opts.place(t); } finally { app.placing = null; }
     }
-    if (v.id === 'logbook' || v.id === 'trash') {
+    if (v.kind === 'list' && ELSEWHERE.has(v.id)) {
       await goList('inbox', { expand: t.id });
     } else {
       app.newId = t.id;

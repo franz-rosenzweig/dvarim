@@ -33,6 +33,7 @@ export const I = {
   flag:'<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M2.5 11V1.5h6.5L7.5 4l1.5 2.5H2.5"/></svg>',
   moon:'<svg width="13" height="13" viewBox="0 0 18 18" fill="currentColor" fill-rule="evenodd"><g transform="rotate(-8 9 9)"><path d="M15.19 9.97A6.6 6.6 0 1 1 8.23 3.01A5.2 5.2 0 0 0 15.19 9.97Z"/></g></svg>',
   sunS:'<svg width="12" height="12" viewBox="0 0 18 18" fill="currentColor" fill-rule="evenodd"><path d="M12.72 8.59Q12.85 9 12.83 9.43Q12.81 9.87 12.62 10.26Q12.44 10.66 12.17 10.99Q11.9 11.31 11.59 11.59Q11.28 11.86 10.94 12.08Q10.59 12.3 10.2 12.42Q9.81 12.55 9.41 12.56Q9 12.58 8.6 12.52Q8.21 12.46 7.82 12.37Q7.42 12.28 7.02 12.13Q6.62 11.98 6.27 11.72Q5.92 11.46 5.7 11.08Q5.48 10.7 5.42 10.26Q5.37 9.83 5.41 9.41Q5.45 9 5.52 8.61Q5.59 8.22 5.68 7.83Q5.77 7.45 5.94 7.07Q6.11 6.7 6.39 6.39Q6.67 6.08 7.02 5.86Q7.38 5.63 7.77 5.48Q8.16 5.33 8.58 5.26Q9 5.18 9.43 5.21Q9.86 5.25 10.24 5.43Q10.63 5.61 10.93 5.9Q11.23 6.2 11.47 6.52Q11.7 6.85 11.92 7.17Q12.15 7.48 12.36 7.83Q12.58 8.18 12.72 8.59Z"/><path d="M10.17 3.49L10.09 2.97L10 2.46L9.92 1.94L9.84 1.42A.57 .57 0 0 0 8.69 1.38L8.57 1.89L8.45 2.4L8.34 2.91L8.22 3.42A.97 .97 0 0 0 10.17 3.49ZM13.44 5.53L13.74 5.04L14.04 4.56L14.34 4.07L14.65 3.59A.57 .57 0 0 0 13.79 2.82L13.34 3.17L12.89 3.52L12.44 3.87L11.99 4.22A.97 .97 0 0 0 13.44 5.53ZM14.53 10.07L15.05 9.98L15.56 9.89L16.07 9.8L16.59 9.71A.57 .57 0 0 0 16.61 8.56L16.1 8.45L15.59 8.34L15.08 8.23L14.57 8.12A.97 .97 0 0 0 14.53 10.07ZM12.39 13.5L12.87 13.81L13.35 14.12L13.83 14.43L14.31 14.74A.57 .57 0 0 0 15.1 13.9L14.75 13.44L14.41 12.99L14.07 12.53L13.72 12.07A.97 .97 0 0 0 12.39 13.5ZM7.74 14.49L7.81 15.01L7.88 15.53L7.95 16.04L8.03 16.56A.57 .57 0 0 0 9.18 16.62L9.3 16.11L9.43 15.61L9.56 15.1L9.68 14.59A.97 .97 0 0 0 7.74 14.49ZM4.44 12.32L4.12 12.79L3.81 13.26L3.49 13.74L3.17 14.21A.57 .57 0 0 0 4 15.01L4.46 14.68L4.92 14.34L5.38 14L5.85 13.67A.97 .97 0 0 0 4.44 12.32ZM3.49 7.83L2.97 7.91L2.46 8L1.94 8.08L1.42 8.16A.57 .57 0 0 0 1.38 9.31L1.89 9.43L2.4 9.55L2.91 9.66L3.42 9.78A.97 .97 0 0 0 3.49 7.83ZM5.61 4.5L5.13 4.19L4.65 3.88L4.17 3.57L3.69 3.26A.57 .57 0 0 0 2.9 4.1L3.25 4.56L3.59 5.01L3.93 5.47L4.28 5.93A.97 .97 0 0 0 5.61 4.5Z"/></svg>',
+  repeating:'<svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text2)"><path d="M3.2 8.3V7.4a3.4 3.4 0 0 1 3.4-3.4h7.6M12.1 1.8l2.2 2.2-2.2 2.2M14.8 9.7v.9a3.4 3.4 0 0 1-3.4 3.4H3.8M5.9 16.2 3.7 14l2.2-2.2"/></svg>',
   repeat:'<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V6a3 3 0 0 1 3-3h7M11 1l2 2-2 2M13 9v1a3 3 0 0 1-3 3H3M5 15l-2-2 2-2"/></svg>',
   bell:'<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3zM6.5 14a1.5 1.5 0 0 0 3 0"/></svg>',
   zz:'<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6h4L2 11h4M9 3h5l-5 6h5"/></svg>',
@@ -59,5 +60,14 @@ export const I = {
 
 export const LIST_ICONS = {
   inbox: 'inbox', today: 'sun', upcoming: 'upcoming', anytime: 'anytime',
-  someday: 'someday', logbook: 'logbook', trash: 'trash'
+  someday: 'someday', logbook: 'logbook', trash: 'trash', repeating: 'repeating',
+  tomorrow: 'upcoming', deadlines: 'flag', projects: 'proj', 'logged-projects': 'proj'
+};
+
+/** The lists only Quick Find reaches (views/ExtraView.svelte), by id. */
+export const EXTRA_LISTS = {
+  tomorrow: { name: 'Tomorrow', icon: 'upcoming' },
+  deadlines: { name: 'Deadlines', icon: 'flag' },
+  projects: { name: 'All Projects', icon: 'proj' },
+  'logged-projects': { name: 'Logged Projects', icon: 'proj' }
 };

@@ -15,7 +15,7 @@ The quickest way is to just start typing. When you are not already typing in a f
 
 Before you type anything, Quick Find lists the built-in lists, your open projects and your areas, so it doubles as a way to jump around. Once you type, the results come in groups:
 
-- **Lists**: Inbox, Today, Upcoming, Anytime, Someday, Logbook and Trash, by name. Typing "settings" offers Settings too.
+- **Lists**: Inbox, Today, Upcoming, Anytime, Someday, Repeating, Logbook and Trash, by name, and four lists you can only reach from here: Tomorrow, Deadlines, All Projects and Logged Projects. Typing "settings" offers Settings too.
 - **Projects**, including ones you've completed or canceled, so an old project is never more than a few letters away.
 - **Areas.**
 - **Tags**, each with how many to-dos have it. Choosing a tag opens Anytime filtered to that tag.

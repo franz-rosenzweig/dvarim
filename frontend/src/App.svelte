@@ -28,6 +28,8 @@
   import SomedayView from './views/SomedayView.svelte';
   import LogbookView from './views/LogbookView.svelte';
   import TrashView from './views/TrashView.svelte';
+  import RepeatingView from './views/RepeatingView.svelte';
+  import ExtraView from './views/ExtraView.svelte';
   import ProjectView from './views/ProjectView.svelte';
   import AreaView from './views/AreaView.svelte';
   import Icon from './components/Icon.svelte';
@@ -50,7 +52,8 @@
     : ((/^\/join\/([A-Za-z0-9_-]{8,64})\/?$/u.exec(location.pathname) || [])[1] || null);
   let joining = $state(!!joinCode);
 
-  const LIST_VIEWS = { inbox: InboxView, today: TodayView, upcoming: UpcomingView, anytime: AnytimeView, someday: SomedayView, logbook: LogbookView, trash: TrashView };
+  const LIST_VIEWS = { inbox: InboxView, today: TodayView, upcoming: UpcomingView, anytime: AnytimeView, someday: SomedayView, logbook: LogbookView, trash: TrashView, repeating: RepeatingView,
+    tomorrow: ExtraView, deadlines: ExtraView, projects: ExtraView, 'logged-projects': ExtraView };
   let View = $derived(app.view.kind === 'project' ? ProjectView : app.view.kind === 'area' ? AreaView : LIST_VIEWS[app.view.id] || TodayView);
   let viewKey = $derived(`${app.view.kind}:${app.view.id}`);
 
