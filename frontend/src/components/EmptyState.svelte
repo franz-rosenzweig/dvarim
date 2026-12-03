@@ -10,6 +10,8 @@
     someday: { icon: 'emptyArchive', title: 'Nothing in Someday', text: 'Park ideas here for later, without committing to a date.' },
     logbook: { icon: 'emptyCheck', title: 'The Logbook is empty', text: 'Completed to-dos and projects are kept here.' },
     trash: { icon: 'emptyTrash', title: 'Trash is empty', text: 'Deleted to-dos wait here until you empty the trash.' },
+    repeating: { icon: 'emptyLayers', title: 'Nothing repeats', text: '' },
+    extra: { icon: 'emptyLayers', title: 'Nothing here', text: '' },
     project: { icon: 'emptyCircle', title: 'No to-dos yet', text: 'Add the first step to this project.' },
     area: { icon: 'emptyArea', title: 'Nothing in this area', text: 'Projects and to-dos you file here will appear.' },
     filter: { icon: 'emptyLayers', title: 'No to-dos with this tag', text: 'Pick another tag or show all.' }

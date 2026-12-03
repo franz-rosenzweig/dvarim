@@ -83,6 +83,7 @@ struct DvarimCommands: Commands {
             go("Someday", .someday, "5")
             go("Logbook", .logbook, "6")
             go("Trash", .trash, "7")
+            go("Repeating", .extra("repeating"), "8")
         }
         CommandGroup(replacing: .undoRedo) {
             Button(undoTitle) { undo(redo: false) }.keyboardShortcut("z")

@@ -20,7 +20,7 @@ Select a to-do and press ⇧⌘R, or click the repeat button at the bottom right
 
 If a rule can never happen, like every year on the 30th of February, the **Next** line says "That never happens" instead of dates.
 
-An open repeating to-do shows the repeat icon on its row, and its card says the rule in words, like "Repeats every week on Sunday". Click that line to change the rule.
+An open repeating to-do shows the repeat icon on its row, and its card says the rule in words, like "Repeats every week on Sunday". Click that line to change the rule. To see all of them at once, open **Repeating** in the sidebar: every repeating to-do and project, grouped by how often it comes back (see [the lists](lists.md#repeating)).
 
 ## What happens when you complete it
 

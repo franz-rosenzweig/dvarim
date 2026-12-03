@@ -439,6 +439,14 @@ enum Lists {
             for h in Project(j["project"]).headings where !h.archived {
                 out.sections.append(.init(id: h.id, title: h.name, rows: (byHeading[h.id] ?? []).map(ListContent.Row.todo)))
             }
+        case .extra("repeating"):
+            var sections: [ListContent.Section] = []
+            for (id, name) in RepeatGroups.order {
+                let ps: [ListContent.Row] = j["projects"].array.filter { RepeatGroups.group($0["repeat"].string) == id }.map { .project(Project($0)) }
+                let ts: [ListContent.Row] = j["items"].array.filter { RepeatGroups.group($0["repeat"].string) == id }.map { .todo(Todo($0)) }
+                if !ps.isEmpty || !ts.isEmpty { sections.append(ListContent.Section(id: "rep:" + id, title: name, rows: ps + ts)) }
+            }
+            out.sections = sections
         case .extra:
             out.sections = [.init(id: "extra", rows: projects(j["projects"]) + todos(j["items"]))]
             out.events = CalEvent.list(j["events"])       // Tomorrow has them
@@ -615,5 +623,36 @@ enum Dates {
         case -1: return "yesterday"
         default: return "\(-n) days ago"
         }
+    }
+}
+
+/// The Repeating list in groups, by how often, as the web app sorts it
+/// (frontend/src/lib/repeating.js, which asks the engine's own reader of the
+/// rules, engine/src/repeat.js). The API's answer stays one run by date.
+enum RepeatGroups {
+    static let order: [(String, String)] = [
+        ("day", "Daily"), ("week", "Weekly"), ("month", "Monthly"), ("year", "Yearly"),
+        ("done", "After Completion"), ("other", "Other"),
+    ]
+    private static let weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+    /// "every 2 weeks on Monday" → week; "every 3 days when done" → done.
+    static func group(_ rule: String?) -> String {
+        let s = (rule ?? "").lowercased()
+        let words = s.split(whereSeparator: { $0 == " " || $0 == "," }).map(String.init)
+        guard words.first == "every", words.count > 1 else { return "other" }
+        let unit = Int(words[1]) != nil && words.count > 2 ? words[2] : words[1]
+        let group: String
+        switch unit {
+        case "day", "days": group = "day"
+        case "week", "weeks": group = "week"
+        case "month", "months": group = "month"
+        case "year", "years": group = "year"
+        default:
+            // "every weekday", "every Sunday", "every Mon and Wed"
+            if unit.hasPrefix("weekday") || (unit.count >= 3 && weekdays.contains(where: { $0.hasPrefix(unit) })) { group = "week" }
+            else { return "other" }
+        }
+        return s.contains(" when done") ? "done" : group
     }
 }

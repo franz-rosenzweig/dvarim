@@ -15,7 +15,7 @@ You can choose another key in **Dvarim → Settings… → This Mac**: click the
 
 ## The window
 
-The sidebar has Inbox, Today, Upcoming, Anytime, Someday, Logbook and Trash, then your areas and projects; ⌘1 to ⌘7 go to the lists. Double-click a to-do to open it in place, with its notes, checklist and tags. The **Items** menu, and a right-click on a row, hold everything you can do to the chosen to-dos, each with its key: Complete ⌘K, When ⌘S, Today ⌘T, This Evening ⌘E, Deadline ⇧⌘D, Tags ⇧⌘T, Move ⇧⌘M, Repeat ⇧⌘R and more. The When picker reads what you type ("tom", "sat", "in 3 days", "wed 8pm"). Every change undoes with ⌘Z and comes back with ⇧⌘Z.
+The sidebar has Inbox, Today, Upcoming, Anytime, Someday, Repeating, Logbook and Trash, then your areas and projects; ⌘1 to ⌘7 go to the lists, and ⌘8 to Repeating. Double-click a to-do to open it in place, with its notes, checklist and tags. The **Items** menu, and a right-click on a row, hold everything you can do to the chosen to-dos, each with its key: Complete ⌘K, When ⌘S, Today ⌘T, This Evening ⌘E, Deadline ⇧⌘D, Tags ⇧⌘T, Move ⇧⌘M, Repeat ⇧⌘R and more. The When picker reads what you type ("tom", "sat", "in 3 days", "wed 8pm"). Every change undoes with ⌘Z and comes back with ⇧⌘Z.
 
 Drag to-dos to put them in order, onto a day in Upcoming, into This Evening, or onto a list, project or area in the sidebar. ⌘F is Quick Find. ⌃⌘N opens another window, and **Open in New Window** on a list in the sidebar opens one there. Today, Anytime, Upcoming and projects have their to-dos' tags under the title, to show only the ones with a tag.
 

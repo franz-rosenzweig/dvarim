@@ -72,6 +72,7 @@ struct Sidebar: View {
                 row(.someday)
             }
             Section {
+                rowBody(.extra("repeating"), count: 0, urgent: 0)    // nothing is dropped here: it is every list's
                 row(.logbook)
                 row(.trash)
             }

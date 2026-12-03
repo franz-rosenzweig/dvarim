@@ -10,7 +10,7 @@ These pages are how Dvarim works, written down. It's my to-do app, and every to-
 - [Install](install.md) — the web app, the Mac and Android apps, and where each one gets its to-dos
 
 ### Using Dvarim
-- [The lists](lists.md) — Inbox, Today, This Evening, Upcoming, Anytime, Someday, Logbook and Trash
+- [The lists](lists.md) — Inbox, Today, This Evening, Upcoming, Anytime, Someday, Repeating, Logbook and Trash
 - [Areas, projects and headings](projects-and-areas.md) — how bigger things are organized
 - [To-dos](todos.md) — the to-do card: notes, checklists, tags, moving, completing
 - [When, deadlines and reminders](dates.md) — "When" and "Deadline" are different, and why that matters

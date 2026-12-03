@@ -14,6 +14,7 @@
     ['someday', 'Someday', 'someday']
   ];
   const BOTTOM = [
+    ['repeating', 'Repeating', 'repeating'],
     ['logbook', 'Logbook', 'logbook'],
     ['trash', 'Trash', 'trash']
   ];
@@ -46,7 +47,7 @@
     {/each}
     <div class="gap"></div>
     {#each BOTTOM as [id, name, icon]}
-      <button class="item" class:on={isList(id)} class:drop={drag.active && drag.target?.kind === 'list' && drag.target?.id === id} onclick={() => goList(id)} data-drop-list={id} aria-current={isList(id) ? 'page' : undefined}>
+      <button class="item" class:on={isList(id)} class:drop={drag.active && drag.target?.kind === 'list' && drag.target?.id === id} onclick={() => goList(id)} data-drop-list={id === 'repeating' ? undefined : id} aria-current={isList(id) ? 'page' : undefined}>
         <span class="ic"><Icon name={icon} /></span>
         <span class="lbl">{name}</span>
       </button>

@@ -56,7 +56,7 @@ export const plus = $state({
 let aimed = null;    // {list, rows, context, index}
 
 /** Lists that order themselves, or hold what is finished: nothing is made there. */
-const CLOSED = new Set(['logbook', 'trash']);
+const CLOSED = new Set(['logbook', 'trash', 'repeating', 'tomorrow', 'deadlines', 'projects', 'logged-projects']);
 
 /**
  * Where a drop here would land: the list nearest the finger, and the midpoints

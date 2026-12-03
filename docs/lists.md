@@ -48,6 +48,10 @@ To move a to-do to another day, drag it onto that day's heading. Within a day, y
 ![Someday: four to-dos, and the project Learn to bake bread under Projects](images/someday.png)
 *Someday, with its projects listed after the to-dos.*
 
+## Repeating
+
+"Repeating" shows every to-do and project that repeats, all in one place, wherever each one lives. It's grouped by how often they come back: **Daily**, **Weekly**, **Monthly**, **Yearly**, and **After Completion** for the ones counted from the day you last did them. Inside each group they're in the order they come up next. Each row is the copy that's waiting, so you can tick it, open it to change its rule, or stop it repeating from there. A rule written by hand that Dvarim can't read lands under **Other**, so it doesn't go missing. Nothing is filed into this list: it only shows what's already somewhere else, and a new to-do made here goes to the Inbox.
+
 ## Logbook
 
 The "Logbook" is everything you've completed or canceled, newest first, grouped by the day you finished it. **Show earlier** at the bottom goes further back.
