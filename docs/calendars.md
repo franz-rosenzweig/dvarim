@@ -33,6 +33,8 @@ In Settings → **Calendar**, **Show calendar events in Today and Upcoming lists
 
 The server can also keep a copy of your open to-dos in a task list on your CalDAV server, called **Dvarim**, so that Tasks.org on Android, Apple Reminders or any other CalDAV app can show them. It goes both ways. Tick one off there and it's ticked in the Markdown file; change its title, dates or tags and those come back too; make a new one there and it lands in your Inbox; delete one and Dvarim moves it to the Trash, where you can still get it back.
 
+A to-do's reminder goes over as a real alert, so Reminders and Tasks.org ring it at its time on its ⏳ day, as Dvarim does. In Reminders it shows with that time as its date when the to-do has no deadline. It comes back too: move a reminder to another time or day in Reminders and the to-do moves with it, take the alert off and the reminder goes, and a reminder you make there with a time lands on that day with its ⏰ set. If Dvarim on the Mac rings your reminders as well, you'll be told twice, so turn off one of the two.
+
 Only what you actually change in the other app comes back. If the app saves its whole list again without you editing anything, as Reminders sometimes does, nothing changes in your files. Reminders has no start dates, only due dates, so a to-do's ⏳ date stays as it is in Dvarim whatever Reminders shows.
 
 It's off unless you turn it on, because it writes to your calendar server:

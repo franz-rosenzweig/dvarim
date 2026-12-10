@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path';
 import { NotFound } from '../../engine/src/errors.js';
 import { cmpStr } from '../../engine/src/util.js';
 import * as vtodo from './vtodo.js';
+import { localZone } from './tz.js';
 
 export const COLLECTION = 'dvarim';
 export const DISPLAY = 'Dvarim';
@@ -58,10 +59,12 @@ export class TaskSync {
   /**
    * @param {import('../../engine/src/store.js').Store} store
    * @param {import('./caldav.js').CalDAV} client
-   * @param {{includeSomeday?: boolean, adoptNew?: boolean, trashDeleted?: boolean, root?: string, pythonMerge?: boolean}} [opts]
+   * @param {{includeSomeday?: boolean, adoptNew?: boolean, trashDeleted?: boolean, root?: string, pythonMerge?: boolean, tz?: string|null}} [opts]
    *   pythonMerge: a client's copy read against our to-do as it is now, not
    *   against what was sent, and left as it is: the Python's rule, for the
    *   parity suite to hold the rest of the mirror to its answers. Set nowhere else.
+   *   tz: the zone reminders ring in (default the server's), so they go as
+   *   alarms and come back from them; none with pythonMerge, which had none.
    */
   constructor(store, client, opts = {}) {
     this.store = store;
@@ -70,12 +73,21 @@ export class TaskSync {
     this.adoptNew = opts.adoptNew ?? true;
     this.trashDeleted = opts.trashDeleted ?? true;
     this.pythonMerge = !!opts.pythonMerge;
+    this.tz = this.pythonMerge ? null : opts.tz === undefined ? localZone() : opts.tz;
     this.root = opts.root || store.storage.root;
     this.collection = null;
     this.log = [];
     this.lastRun = null;
     this.lastError = null;
     this._chain = Promise.resolve();
+  }
+
+  /** contentKey, marked when the copy carries an alarm: a copy written before
+   *  there were alarms has a key without the mark, and so is written once more,
+   *  with its alarm. */
+  _key(todo) {
+    const key = contentKey(todo);
+    return this.tz && vtodo.alarmAt(todo, this.tz) ? `${key}+alarm` : key;
   }
 
   _statePath() { return join(this.root, '.dvarim', 'vtodo.json'); }
@@ -147,7 +159,7 @@ export class TaskSync {
       let text, parsed;
       try {
         text = await this.client.getText(href);
-        parsed = vtodo.fromIcs(text);
+        parsed = vtodo.fromIcs(text, { tz: this.tz });
       } catch (e) {
         this._note(`could not read ${href}: ${e && e.message ? e.message : e}`);
         continue;
@@ -159,9 +171,9 @@ export class TaskSync {
         if (this.adoptNew && parsed.title) {
           const made = s.createTodo({
             title: parsed.title, notes: parsed.notes ?? '', when: parsed.when ?? null, deadline: parsed.deadline ?? null,
-            tags: parsed.tags || [], inbox: !parsed.when,
+            tags: parsed.tags || [], inbox: !parsed.when, ...(this.tz && parsed.reminder ? { reminder: parsed.reminder } : {}),
           });
-          state[made.id] = { href, etag, key: contentKey(made), base: vtodo.said(parsed) };
+          state[made.id] = { href, etag, key: this._key(made), base: vtodo.said(parsed, !!this.tz) };
           counts.adopted += 1;
           this._note(`adopted from CalDAV: ${[...parsed.title].slice(0, 50).join('')}`);
         }
@@ -172,9 +184,9 @@ export class TaskSync {
       // moved since — its key says so; otherwise what moved there cannot be
       // told, nothing is taken from it, and the push puts ours back
       const base = this.pythonMerge ? ours
-        : (known && known.base) || (known && known.key === contentKey(ours) ? vtodo.shown(ours) : null);
+        : (known && known.base) || (known && known.key === this._key(ours) ? vtodo.shown(ours, this.tz) : null);
       const patch = !base ? {} : this.pythonMerge ? vtodo.mergeFromClient(ours, parsed)
-        : vtodo.mergeFromClient(ours, parsed, base, { startless: vtodo.startless(text) });
+        : vtodo.mergeFromClient(ours, parsed, base, { startless: vtodo.startless(text), alarms: !!this.tz });
       if (Object.keys(patch).length) {
         if (patch.status === 'done') s.completeTodo(tid);
         else if (patch.status === 'canceled') s.cancelTodo(tid);
@@ -192,7 +204,7 @@ export class TaskSync {
       // keep, a change not taken) is written again, before another app reads
       // it as it is and sends it back as an edit
       const after = this.pythonMerge ? null : this._ours(tid);
-      if (after && !vtodo.agrees(parsed, after)) delete state[tid].key;
+      if (after && !vtodo.agrees(parsed, after, this.tz)) delete state[tid].key;
     }
 
     // ---- deletions over there
@@ -218,21 +230,21 @@ export class TaskSync {
       if (vtodo.publishable(j, this.includeSomeday)) wanted.set(j.id, j);
     }
     for (const [tid, todo] of wanted) {
-      const key = contentKey(todo);
+      const key = this._key(todo);
       const rec = state[tid] || {};
       if (rec.key === key && rec.href) {
-        if (!rec.base) rec.base = vtodo.shown(todo);        // there as it is here: the key says so
+        if (!rec.base) rec.base = vtodo.shown(todo, this.tz);   // there as it is here: the key says so
         continue;
       }
       const href = rec.href || `${this.collection}${tid}.ics`;
       let etag;
       try {
-        etag = await this.client.putIcs(href, vtodo.toIcs(todo), null);
+        etag = await this.client.putIcs(href, vtodo.toIcs(todo, new Date(), { tz: this.tz }), null);
       } catch (e) {
         this._note(`could not write ${[...todo.title].slice(0, 40).join('')}: ${e && e.message ? e.message : e}`);
         continue;
       }
-      state[tid] = { href, etag: etag || '', key, base: vtodo.shown(todo) };
+      state[tid] = { href, etag: etag || '', key, base: vtodo.shown(todo, this.tz) };
       counts.pushed += 1;
     }
 

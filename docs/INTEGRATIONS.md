@@ -127,7 +127,8 @@ between a start date and a deadline. Handled like this:
 | | |
 | --- | --- |
 | Title, notes, status, dates, tags | mapped properly, and read back |
-| This Evening, Someday, heading, project, repeat, reminder | carried in `X-DVARIM-*` properties |
+| Reminder on a ⏳ date | a `VALARM` at that moment, read back (below) |
+| This Evening, Someday, heading, project, repeat, a reminder with no date | carried in `X-DVARIM-*` properties |
 | Checklists | summarised as `X-DVARIM-CHECKLIST: 1/3`; edit them in Dvarim |
 
 The rule that matters: **a client is only ever believed about fields it can
@@ -154,12 +155,25 @@ it. A copy that does not say what the files do (what Reminders could not keep)
 is written again in the same cycle, before another app reads it and sends it
 back as an edit.
 
+**Reminders ring over there.** A to-do with a reminder and a ⏳ date goes with
+a `VALARM` (`ACTION:DISPLAY`, an absolute `TRIGGER` in UTC) at that time on that
+day, in the server's zone (`TZ`). With no deadline it also gets a timed `DUE` at
+the same moment, which is how Reminders writes its own "remind me at", so it
+shows the time and not just an alert. Coming back, the alarm that shows or
+sounds (the one at the due time, if there is one) is the reminder: its time is
+the reminder and its day is the ⏳ date, and a timed `DUE` at that same moment
+is that reminder rather than a deadline. Reminders keeps the alarms it shows, so
+from Reminders a copy with none means the reminder was taken off; from any
+other app, an alarm missing is no opinion. An alarm set against a bare date with
+no time, like Tasks.org's "on the due date", is an app's default and not read.
+Copies written before this was so are written once more, with their alarm.
+
 Reminders a client adds are not the to-do. Tasks.org (through DAVx⁵) gives each
 to-do with a due date two `VALARM`s whose `DESCRIPTION` is the words *Default
 Tasks.org description*; read as the to-do's own, they went into the Markdown as
-a line of notes and came back from there as its real description. Everything
-inside a `VALARM` is now skipped, and that text is never read as notes, wherever
-it turns up.
+a line of notes and came back from there as its real description. A
+`VALARM`'s own text is skipped (only when it rings is read, above), and that
+text is never read as notes, wherever it turns up.
 
 ### Setting up Tasks.org
 
