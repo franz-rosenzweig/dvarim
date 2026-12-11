@@ -11,6 +11,7 @@
 //   DVARIM_MERGE_ARRIVALS  1 if the folder's sync keeps only the newer file of two, no conflict copies (docs/SYNC.md)
 //   DVARIM_CALDAV_URL, _USER, _PASS    calendars and the to-do mirror
 //   DVARIM_TASKSYNC      1 to mirror to-dos to CalDAV; _EVERY seconds, _SOMEDAY 1 to include Someday
+//   DVARIM_TIMESYNC      1 to put to-dos with a reminder time on a calendar of their own (every _EVERY seconds too)
 //   DVARIM_SIGNAL_URL / _CLI, _FROM, _TO               reminders over Signal
 //   DVARIM_OBSIDIAN_VAULT, _PREFIX                     "Open in Obsidian" links
 //   DVARIM_ANDROID_PACKAGE, _FINGERPRINT               Android's asset links (each may list several, comma-separated)
@@ -22,6 +23,7 @@ import { Watcher } from './watcher.js';
 import { Reminders, makeSender } from './notify.js';
 import { calendarServices } from './caldav.js';
 import { TaskSync, SyncLoop } from './tasksync.js';
+import { TimeSync, TIMES_COLLECTION } from './timesync.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '..', '..');
@@ -52,19 +54,31 @@ export async function start(env = process.env) {
   if ((env.DVARIM_WATCH ?? '1') !== '0') watcher = new Watcher(app.store, root, { reminders }).start();
 
   let loop = null;
+  const cycles = [];
   // what api.py said with the mirror off
   services.tasksync = { enabled: false, run: null,
     status: () => ({ enabled: false, configured: !!cal.client, reason: 'set DVARIM_TASKSYNC=1 with CalDAV configured' }) };
   if (env.DVARIM_TASKSYNC === '1' && cal.client) {
     const sync = new TaskSync(app.store, cal.client, { includeSomeday: env.DVARIM_TASKSYNC_SOMEDAY === '1' });
     services.tasksync = { enabled: true, status: () => sync.status(), run: () => sync.sync() };
-    loop = new SyncLoop(sync, Number(env.DVARIM_TASKSYNC_EVERY || 300)).start();
+    cycles.push(sync);
+  }
+  // the calendar of to-dos with a time is Dvarim's own copy: never shown back as events
+  if (cal.client) cal.client.hidden.add(TIMES_COLLECTION);
+  if (env.DVARIM_TIMESYNC === '1' && cal.client) {
+    const times = new TimeSync(app.store, cal.client);
+    services.timesync = { enabled: true, status: () => times.status(), run: () => times.sync() };
+    cycles.push(times);
+  }
+  // one after the other, so a time changed in Reminders reaches the calendar in the same round
+  if (cycles.length) {
+    loop = new SyncLoop({ sync: async () => { for (const c of cycles) await c.sync(); } }, Number(env.DVARIM_TASKSYNC_EVERY || 300)).start();
   }
 
   const port = Number(env.PORT || 8420), host = env.HOST || '0.0.0.0';
   const where = await app.listen(port, host);
   console.error(`dvarim: serving ${root} on http://${where.address}:${where.port}` +
-    `${app.auth.enabled ? '' : ' — NO PASSWORD SET'}${cal.client ? ', calendars on' : ''}${loop ? ', to-do mirror on' : ''}`);
+    `${app.auth.enabled ? '' : ' — NO PASSWORD SET'}${cal.client ? ', calendars on' : ''}${cycles.map((c) => (c instanceof TimeSync ? ', to-dos with a time on the calendar' : ', to-do mirror on')).join('')}`);
 
   const stop = async () => {
     if (loop) loop.close();

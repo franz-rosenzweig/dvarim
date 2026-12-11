@@ -86,6 +86,7 @@ Everything is set with environment variables:
 | `PORT`, `HOST` | where to listen (8420 on every address) |
 | `DVARIM_CALDAV_URL`, `_USER`, `_PASS` | calendars for Today and Upcoming (see [Calendars](calendars.md)) |
 | `DVARIM_TASKSYNC`, `_EVERY`, `_SOMEDAY` | the to-do mirror for Tasks.org and other CalDAV apps |
+| `DVARIM_TIMESYNC` | to-dos with a reminder time as events on a calendar of their own (see [Calendars](calendars.md)) |
 | `DVARIM_SIGNAL_URL` or `_CLI`, with `_FROM` and `_TO` | reminders as Signal messages |
 | `DVARIM_OBSIDIAN_VAULT`, `_PREFIX` | the "Open in Obsidian" links (see [Using it with Obsidian](obsidian.md)) |
 | `DVARIM_ANDROID_PACKAGE`, `_FINGERPRINT` | the Android app's proof that it belongs to this server. Either can list several, comma-separated, say while an app moves to a new package name |

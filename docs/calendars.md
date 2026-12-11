@@ -51,6 +51,20 @@ A task in a CalDAV app can't say everything a Dvarim to-do can. There's no This 
 
 To see the list in Tasks.org, add a CalDAV account pointing at your server, tick **Dvarim** among the lists it finds, and it appears as a list. A tick there reaches the Markdown file on the next round, within five minutes, or straight away if you press **Sync now**.
 
+## To-dos with a time, on your calendar
+
+A to-do with a reminder is really an appointment with yourself, so the server can put it on your calendar as well. Every open to-do that has a reminder on its ⏳ day shows up as a short event at that time, in a calendar of its own called **Dvarim to-dos**. Your calendar app then shows it among the day's appointments, on every device that has your CalDAV account. The event has no alert of its own, because the reminder already rings.
+
+The calendar works a little the other way too. Drag one of those events to another time or day and the to-do's reminder moves with it. Delete one and the to-do stays on its day without a time. Make a new event with a time in the Dvarim to-dos calendar and it becomes a to-do with that reminder. Anything else you change on one of those events is put back the next round, because the to-do is the real thing and the event is only its picture.
+
+Tick the to-do off and its event goes. Dvarim doesn't show this calendar in its own Today and Upcoming, so you never see a to-do there twice.
+
+```yaml
+DVARIM_TIMESYNC: "1"   # put to-dos with a time on the Dvarim to-dos calendar
+```
+
+It runs on the same timer as the to-do mirror. A phone that syncs with DAVx5 lists the new calendar but leaves it unticked until you tick it.
+
 The details, including exactly what's sent, are in [Integrations](INTEGRATIONS.md).
 
 <sub>Next: [Your own server](server.md) →</sub>

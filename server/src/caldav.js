@@ -64,7 +64,11 @@ export class CalDAV {
     this.fetch = fetchFn;
     this.calCache = null;
     this.evCache = new Map();
+    // collections Dvarim writes itself (timesync.js): never shown as events, or each to-do would be there twice
+    this.hidden = new Set();
   }
+
+  isHidden(cal) { return this.hidden.has(cal.href.replace(/\/+$/u, '').split('/').pop()); }
 
   async _raw(method, url, body = null, headers = {}) {
     return this.fetch(url, {
@@ -102,7 +106,7 @@ export class CalDAV {
     const cals = await this.calendars();
     for (let i = 0; i < cals.length; i++) {
       const cal = cals[i];
-      if (!cal.components.has('VEVENT')) continue;
+      if (!cal.components.has('VEVENT') || this.isHidden(cal)) continue;
       if (names !== null && !names.includes(cal.name)) continue;
       const start = `${day(dateFrom, -1)}T000000Z`, end = `${day(dateTo, 2)}T000000Z`;
       const body = '<?xml version="1.0" encoding="utf-8"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
@@ -127,7 +131,10 @@ export class CalDAV {
   // ---- writing, for the to-do mirror
 
   /** The VTODO collection's URL, made if it is not there yet. */
-  async ensureTaskCollection(name, display) {
+  ensureTaskCollection(name, display) { return this.ensureCollection(name, display, 'VTODO'); }
+
+  /** A collection's URL, made if it is not there yet, for `component` (VTODO, VEVENT). */
+  async ensureCollection(name, display, component = 'VTODO', color = null) {
     const url = this.url + name.replace(/^\/+|\/+$/gu, '') + '/';
     try {
       const r = await this._raw('PROPFIND', url, '', { Depth: '0' });
@@ -135,14 +142,16 @@ export class CalDAV {
       if (r.status < 400) return url;
     } catch { /* not reachable that way: try making it */ }
     const body = '<?xml version="1.0" encoding="utf-8"?>'
-      + '<C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">'
+      + `<C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:A="${A}">`
       + '<D:set><D:prop>'
       + `<D:displayname>${display}</D:displayname>`
-      + '<C:supported-calendar-component-set><C:comp name="VTODO"/></C:supported-calendar-component-set>'
+      + `<C:supported-calendar-component-set><C:comp name="${component}"/></C:supported-calendar-component-set>`
+      + (color ? `<A:calendar-color>${color}</A:calendar-color>` : '')
       + '</D:prop></D:set></C:mkcalendar>';
     const r = await this._raw('MKCALENDAR', url, body, { 'Content-Type': 'application/xml; charset=utf-8' });
     const text = await r.text();
     if (r.status >= 400 && r.status !== 405) throw new Error(`could not create ${url}: ${r.status} ${text.slice(0, 200)}`);   // 405: already there
+    this.calCache = null;
     return url;
   }
 
@@ -217,7 +226,7 @@ export function calendarServices(env = process.env, opts = {}) {
       calendars: async () => {
         try {
           const cals = await client.calendars();
-          return { configured: true, calendars: cals.map((x) => ({ name: x.name, color: x.color, components: [...x.components].sort() })) };
+          return { configured: true, calendars: cals.filter((x) => !client.isHidden(x)).map((x) => ({ name: x.name, color: x.color, components: [...x.components].sort() })) };
         } catch (e) {
           return { configured: true, calendars: [], error: e && e.message ? e.message : String(e) };
         }
