@@ -14,7 +14,7 @@ export const PRODID = '-//Dvarim//Tasks//EN';
 const STATUS = { open: 'NEEDS-ACTION', done: 'COMPLETED', canceled: 'CANCELLED' };
 const STATUS_BACK = { 'NEEDS-ACTION': 'open', 'IN-PROCESS': 'open', COMPLETED: 'done', CANCELLED: 'canceled' };
 
-const esc = (text) => text.replace(/\\/gu, '\\\\').replace(/\n/gu, '\\n').replace(/,/gu, '\\,').replace(/;/gu, '\\;');
+export const esc = (text) => text.replace(/\\/gu, '\\\\').replace(/\n/gu, '\\n').replace(/,/gu, '\\,').replace(/;/gu, '\\;');
 
 function unesc(text) {
   let out = '';
@@ -32,7 +32,7 @@ function unesc(text) {
 
 /** RFC 5545: lines under 75 octets, continued with a leading space, never
  *  splitting a character. */
-function fold(line) {
+export function fold(line) {
   const raw = Buffer.from(line, 'utf8');
   if (raw.length <= 73) return line;
   const out = [];

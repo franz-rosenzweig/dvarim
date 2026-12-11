@@ -118,6 +118,21 @@ runs one now. Settings → Calendar shows both and has a Sync now button.
 removed from the collection rather than lingering there, because the list is
 meant to be the work in front of you.
 
+**To-dos with a time: on a calendar too.** With `DVARIM_TIMESYNC: "1"` every
+open to-do that has a reminder on a ⏳ date is also an event at that moment, in a
+calendar of its own called **Dvarim to-dos** (collection `dvarim-times`), so any
+calendar app shows it among the day's appointments. The event lasts a quarter of
+an hour, is marked free, and has no alarm of its own, since the reminder already
+rings. It runs on the same timer as the mirror above, after it.
+
+Three things come back from the calendar: drag an event to another time and the
+reminder moves with it; delete one and the to-do keeps its day but loses its
+time; make a timed, one-off event in that calendar and it becomes a to-do with
+that reminder. Anything else changed on an event is put back as Dvarim has it.
+If the calendar comes back empty as a whole it is written again rather than read
+as every event deleted. Dvarim never shows this calendar back in Today and
+Upcoming, so a to-do is not there twice. State lives in `.dvarim/vevent.json`.
+
 ### The part worth understanding
 
 VTODO cannot say everything a Dvarim to-do can. There is no This Evening, no
