@@ -50,6 +50,11 @@ every open window refreshes. `POST /api/quick-add` accepts one line of text in
 the quick-entry grammar ("Call the plumber tomorrow 3pm #home") for the
 Signal bot and other scripts.
 
+**MCP** (`server/src/mcp.js`, `server/src/oauth.js`). `POST /mcp` answers
+Claude and other MCP apps with a handful of tools, each a call or two to the
+same router, for whoever signed in. The app signs in with OAuth on a page of
+the server's own, with the password (`docs/claude.md`).
+
 **Sync** (`server/src/dav.js`, `engine/src/webdav.js`). The server offers its
 folder over WebDAV at `/dav/`, answered from the store, to devices that keep a
 vault of their own. Each one syncs with it by itself, merging against the

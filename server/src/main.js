@@ -15,6 +15,8 @@
 //   DVARIM_SIGNAL_URL / _CLI, _FROM, _TO               reminders over Signal
 //   DVARIM_OBSIDIAN_VAULT, _PREFIX                     "Open in Obsidian" links
 //   DVARIM_ANDROID_PACKAGE, _FINGERPRINT               Android's asset links (each may list several, comma-separated)
+//   DVARIM_PUBLIC_URL    this server's address as the world sees it, for /mcp's sign-in (default: from the request)
+//   DVARIM_CONNECTOR_CLIENTS  hosts an MCP app may name itself from (default claude.ai,claude.com; docs/claude.md)
 //   PORT, HOST           where to listen                       (default 8420, 0.0.0.0)
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +42,8 @@ export async function start(env = process.env) {
     root, staticDir, authFile: env.DVARIM_AUTH_FILE || undefined, peopleRoot: env.DVARIM_PEOPLE || undefined, services,
     onRequest: sender ? (r) => sender(`🙋 ${r.name} (${r.email}) asked for a Dvarim account${r.message ? `: “${r.message}”` : ''}. Settings → Account → People.`) : null,
     mergeArrivals: env.DVARIM_MERGE_ARRIVALS === '1',
+    publicUrl: env.DVARIM_PUBLIC_URL || '',
+    connectorClients: (env.DVARIM_CONNECTOR_CLIENTS || '').split(',').map((h) => h.trim()).filter(Boolean),
     obsidian: env.DVARIM_OBSIDIAN_VAULT ? { vault: env.DVARIM_OBSIDIAN_VAULT, prefix: env.DVARIM_OBSIDIAN_PREFIX || '' } : null,
     android: {
       package: env.DVARIM_ANDROID_PACKAGE || '',

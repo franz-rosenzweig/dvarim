@@ -20,6 +20,8 @@ import { Auth, SESSION_COOKIE, SESSION_DAYS, Throttle, personKey } from './auth.
 import { Dav, DAV_PREFIX } from './dav.js';
 import { Household, Requests, Refused } from './people.js';
 import { zip, folderEntries } from './zip.js';
+import { OAuth } from './oauth.js';
+import { McpTools, PROTOCOL_VERSIONS } from './mcp.js';
 
 // Endpoints that must work before you are signed in. /api/join/<code> too.
 const PUBLIC_API = new Set(['/api/login', '/api/auth', '/api/health', '/api/join', '/api/requests']);
@@ -137,6 +139,10 @@ function jsonObject(text) {
  * @param {boolean} [cfg.tutorial]  an empty folder starts with "Meet Dvarim" (default yes)
  * @param {string} [cfg.peopleRoot]  DVARIM_PEOPLE: other people's folders, beside
  *   the auth file unless said; never inside the owner's folder
+ * @param {string} [cfg.publicUrl]  DVARIM_PUBLIC_URL: this server's address for /mcp's
+ *   sign-in, when the request's own headers cannot be trusted to say it
+ * @param {string[]} [cfg.connectorClients]  DVARIM_CONNECTOR_CLIENTS (oauth.js)
+ * @param {(url: string) => Promise<object>} [cfg.fetchClient]  tests: an app's client document
  * @param {(e: Error) => void} [cfg.log]
  */
 export async function createApp(cfg) {
@@ -201,6 +207,24 @@ export async function createApp(cfg) {
   // Requests for an account, from the sign-in page: beside auth.json, apart from it
   const requests = new Requests(join(dirname(auth.path), 'requests.json'));
   const heard = cfg.onRequest || null;
+
+  /** Whose a name and password are: null for the owner, a person's key, or
+   *  undefined. A name someone has is theirs to sign in with. No name, the
+   *  owner's own, or a name nobody has: the owner's password, as it was
+   *  before there was anyone else. */
+  const passwordWho = (rawName, password) => {
+    const name = personKey(String(rawName ?? ''));
+    if (name && household && auth.person(name)) return auth.verifyPerson(name, password) ? name : undefined;
+    return auth.verify(password) ? null : undefined;
+  };
+
+  // ---- MCP: Claude and other apps, signed in through OAuth (oauth.js, mcp.js)
+  const oauth = new OAuth({
+    auth, throttle, signIn: passwordWho, hasPeople: () => !!household && auth.people().length > 0,
+    clientHosts: cfg.connectorClients, fetchClient: cfg.fetchClient,
+  });
+  /** This server's address as the browser and Claude see it. */
+  const baseUrl = (req) => (cfg.publicUrl ? cfg.publicUrl.replace(/\/+$/u, '') : `${isHttps(req) ? 'https' : 'http'}://${effectiveHost(req)}`);
 
   /** Whose request this is: null for the owner, a person's key, or undefined
    *  for nobody signed in. A token or a session says; with no password set
@@ -432,10 +456,7 @@ export async function createApp(cfg) {
     // or a name nobody has: the owner's password, as it was before there was
     // anyone else.
     const name = personKey(String(data.name ?? ''));
-    const password = String(data.password ?? '');
-    let who;
-    if (name && household && auth.person(name)) who = auth.verifyPerson(name, password) ? name : undefined;
-    else who = auth.verify(password) ? null : undefined;
+    const who = passwordWho(name, String(data.password ?? ''));
     if (who === undefined) {
       const delay = throttle.recordFailure(key);
       return send(res, 401, { error: name ? 'wrong name or password' : 'wrong password' }, { 'Retry-After': String(Math.floor(delay) + 1) });
@@ -521,6 +542,109 @@ export async function createApp(cfg) {
     })), { 'Cache-Control': 'max-age=300' });
   }
 
+  // ---- MCP and the OAuth that lets an app in (docs/claude.md)
+
+  const PAGE_HEADERS = {
+    'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY',
+    // not no-referrer: with it a browser posts the form with "Origin: null", and
+    // sameOrigin() refuses the Allow (Chromium, WebKit and Firefox all do)
+    'Referrer-Policy': 'same-origin',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+  };
+  function sendPage(res, status, html) {
+    const data = Buffer.from(html, 'utf8');
+    res.writeHead(status, { ...PAGE_HEADERS, 'Content-Length': data.length });
+    res.end(data);
+  }
+  const plainPage = (title, text) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>`
+    + `<style>body{font:16px/1.45 system-ui,sans-serif;max-width:26rem;margin:3rem auto;padding:0 1.2rem}</style></head><body><h1 style="font-size:1.3rem">${title}</h1><p>${text.replace(/[&<>]/gu, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])}</p></body></html>`;
+
+  async function authorize(req, res, url, method) {
+    const base = baseUrl(req);
+    if (method !== 'GET' && method !== 'POST') return send(res, 405, { error: 'method not allowed' });
+    if (!auth.enabled) return sendPage(res, 400, plainPage('Set a password first', 'Dvarim has no password yet, so there is nothing to sign in with. Set one (Settings → Account, or node server/src/cli.js set-password), then connect again.'));
+    let params = url.searchParams;
+    let form = null;
+    if (method === 'POST') {
+      if (!sameOrigin(req)) return sendPage(res, 403, plainPage('Refused', 'That answer came from another site.'));
+      form = new URLSearchParams(await readBody(req));
+      params = form;
+    }
+    const checked = await oauth.check(params, base);
+    if (!checked.ok) {
+      if (checked.redirect) { res.writeHead(302, { Location: checked.redirect, 'Cache-Control': 'no-store' }); return res.end(); }
+      return sendPage(res, checked.status, plainPage('Can’t connect', checked.error));
+    }
+    const ask = { ...checked, params };
+    if (method === 'GET') return sendPage(res, 200, oauth.page(ask, base));
+    const out = oauth.answer(ask, form, base, clientKey(req));
+    if (out.redirect) { res.writeHead(302, { Location: out.redirect, 'Cache-Control': 'no-store' }); return res.end(); }
+    return sendPage(res, out.status, out.page);
+  }
+
+  async function tokenEndpoint(req, res, method) {
+    if (method !== 'POST') return send(res, 405, { error: 'method not allowed' });
+    const raw = await readBody(req);
+    const type = String(req.headers['content-type'] || '').toLowerCase();
+    const form = type.includes('application/json') ? new URLSearchParams(Object.entries(jsonObject(raw)).map(([k, v]) => [k, String(v)])) : new URLSearchParams(raw);
+    const out = oauth.token(form, baseUrl(req));
+    return send(res, out.status, out.body, { 'Cache-Control': 'no-store', Pragma: 'no-cache' });
+  }
+
+  /** Who is calling /mcp: an access token from signing in, or one of the
+   *  device tokens (for a client that takes a fixed header). null the owner,
+   *  a person's key, undefined nobody. With no password set, everyone is the
+   *  owner, as everywhere else. */
+  const mcpWho = (req, base) => {
+    auth.refresh();
+    if (!auth.enabled) return null;
+    const header = String(req.headers.authorization || '');
+    if (!header.toLowerCase().startsWith('bearer ')) return undefined;
+    const token = header.slice(7).trim();
+    if (token.startsWith('dva_')) return known(oauth.verify(token, base));
+    const hit = auth.tokenWho(token);
+    return hit ? known(hit.who) : undefined;
+  };
+
+  async function serveMcp(req, res, method) {
+    const base = baseUrl(req);
+    if (req.headers.origin && !sameOrigin(req)) return send(res, 403, { error: 'cross-site request refused' });
+    if (method !== 'POST') return send(res, 405, { error: 'POST JSON-RPC messages here' }, { Allow: 'POST' });
+    const version = req.headers['mcp-protocol-version'];
+    if (version && !PROTOCOL_VERSIONS.includes(String(version))) {
+      return send(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32600, message: `Unsupported protocol version ${version}; this server speaks ${PROTOCOL_VERSIONS.join(', ')}` } });
+    }
+    const key = clientKey(req);
+    const wait = throttle.retryAfter(key);
+    if (wait > 0) return send(res, 429, { error: 'too many attempts' }, { 'Retry-After': String(Math.floor(wait) + 1) });
+    const who = mcpWho(req, base);
+    if (who === undefined) {
+      if (req.headers.authorization) throttle.recordFailure(key);
+      return send(res, 401, { error: 'invalid_token', error_description: 'sign in to Dvarim to use this' }, { 'WWW-Authenticate': oauth.challenge(base) });
+    }
+    let msg;
+    try { msg = JSON.parse(await readBody(req)); } catch {
+      return send(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
+    }
+    if (Array.isArray(msg)) return send(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'one message per request' } });
+    const ctx = await contextOf(who);
+    const tools = new McpTools(async (m, p, b) => {
+      const out = await ctx.api.handle(m, p, b);
+      await ctx.store.flush();              // on disk before the answer, as everywhere
+      if (out.status >= 500) log(`mcp ${m} ${p}: ${out.body && out.body.error}`);
+      return out;
+    });
+    let reply;
+    try {
+      reply = await tools.rpc(msg);
+    } catch (e) {
+      log('mcp:', e);
+      reply = { jsonrpc: '2.0', id: msg && msg.id !== undefined ? msg.id : null, error: { code: -32603, message: 'Internal error' } };
+    }
+    if (reply === null) { res.writeHead(202, { 'Content-Length': 0 }); return res.end(); }
+    return send(res, 200, reply, { 'Cache-Control': 'no-store' });
+  }
+
   // ---- every request
 
   async function handle(req, res) {
@@ -556,6 +680,15 @@ export async function createApp(cfg) {
       await ctx.store.flush();              // on disk before the answer, as the Python wrote
       if (out.status >= 500) log(`${method} ${path}: ${out.body && out.body.error}`);
       return send(res, out.status, out.body);
+    }
+    if (path === '/mcp' || path === '/mcp/') return serveMcp(req, res, method);
+    if (path === '/oauth/authorize') return authorize(req, res, url, method);
+    if (path === '/oauth/token') return tokenEndpoint(req, res, method);
+    if ((path === '/.well-known/oauth-protected-resource' || path === '/.well-known/oauth-protected-resource/mcp') && (method === 'GET' || method === 'HEAD')) {
+      return send(res, 200, oauth.resourceMetadata(baseUrl(req)), { 'Cache-Control': 'max-age=300' });
+    }
+    if (path === '/.well-known/oauth-authorization-server' && (method === 'GET' || method === 'HEAD')) {
+      return send(res, 200, oauth.serverMetadata(baseUrl(req)), { 'Cache-Control': 'max-age=300' });
     }
     if (path === '/dav' || path.startsWith(DAV_PREFIX)) return serveDav(req, res, path === '/dav' ? DAV_PREFIX : path, method);
     if (path === '/.well-known/assetlinks.json' && (method === 'GET' || method === 'HEAD')) return assetlinks(res);

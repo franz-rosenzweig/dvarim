@@ -28,6 +28,7 @@ These pages are how Dvarim works, written down. It's my to-do app, and every to-
 - [The Android app](android.md) — the Today widget, sharing into Dvarim, reminders
 - [Sync](syncing.md) — a synced folder (Syncthing, iCloud Drive) or the built-in WebDAV sync
 - [Calendars](calendars.md) — your calendar in Today and Upcoming, and your to-dos in other apps
+- [Claude](claude.md) — Claude reading and changing your to-dos, as a connector
 
 ### Running your own server
 - [Your own server](server.md) — one Docker container, a folder, a password

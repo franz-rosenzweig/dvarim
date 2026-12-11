@@ -131,6 +131,8 @@ not something the app does on its own.
 | `TZ` | `UTC` | what "today" means. It must match where you are: get it wrong and Today rolls over at the wrong hour and calendar events show at the wrong time |
 | `DVARIM_CALDAV_URL/USER/PASS` | unset | phase 2: Radicale calendars in Today and Upcoming |
 | `DVARIM_PEOPLE` | `people/` beside `DVARIM_AUTH_FILE` | the folders of the people the owner invites (`docs/PEOPLE.md`); refused inside `DVARIM_ROOT` |
+| `DVARIM_PUBLIC_URL` | worked out from each request | the address the world uses, like `https://dvarim.example.org`, for the sign-in Claude's connector does (`docs/claude.md`). Set it if the proxy in front does not send `X-Forwarded-Host` and `X-Forwarded-Proto` |
+| `DVARIM_CONNECTOR_CLIENTS` | `claude.ai,claude.com` | the hosts an MCP app may name itself from when it asks to connect |
 
 ## Backups
 
