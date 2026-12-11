@@ -27,6 +27,7 @@ const str = (description) => ({ type: 'string', description });
 const bool = (description) => ({ type: 'boolean', description });
 const strOrNull = (description) => ({ type: ['string', 'null'], description });
 const id = str('The to-do\'s id (8 letters and digits), from list_tasks, search_tasks or get_task');
+const LIST_NAMES = ['inbox', 'today', 'tomorrow', 'upcoming', 'anytime', 'someday', 'deadlines', 'repeating', 'logbook'];
 const checklist = {
   type: 'array', description: 'Checklist items: plain strings, or {text, done}. Replaces the whole checklist.',
   items: { anyOf: [{ type: 'string' }, { type: 'object', properties: { text: { type: 'string' }, done: { type: 'boolean' } }, required: ['text'] }] },
@@ -50,7 +51,7 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        list: { type: 'string', enum: ['inbox', 'today', 'tomorrow', 'upcoming', 'anytime', 'someday', 'deadlines', 'repeating', 'logbook'], description: 'Which list. Ignored when project_id or area_id is given' },
+        list: { type: 'string', enum: LIST_NAMES, description: 'Which list. Ignored when project_id or area_id is given' },
         project_id: str('A project\'s id: its to-dos, done ones included'),
         area_id: str('An area\'s id: the to-dos loose in it'),
         days: { type: 'integer', minimum: 1, maximum: 366, description: 'Upcoming only: how many days ahead (default 14)' },
@@ -224,6 +225,7 @@ export class McpTools {
           return { area: { id: r.area.id, name: r.area.name, projects: (r.area.projects || []).map(slimProject) }, items: r.items.map(slim) };
         }
         const list = a.list || 'today';
+        if (!LIST_NAMES.includes(list)) throw new ToolError(`no list called ${list}`);
         if (list === 'logbook') {
           const r = await this.api('GET', `/api/lists/logbook?limit=${Math.min(500, a.limit || 50)}`);
           return { groups: r.groups.map((g) => ({ date: g.date, items: g.items.map(slim), projects: (g.projects || []).map(slimProject) })) };

@@ -546,7 +546,9 @@ export async function createApp(cfg) {
 
   const PAGE_HEADERS = {
     'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY',
-    'Referrer-Policy': 'no-referrer',
+    // not no-referrer: with it a browser posts the form with "Origin: null", and
+    // sameOrigin() refuses the Allow (Chromium, WebKit and Firefox all do)
+    'Referrer-Policy': 'same-origin',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
   };
   function sendPage(res, status, html) {

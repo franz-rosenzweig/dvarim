@@ -264,3 +264,25 @@ test('with no password set, /mcp is open as the rest of the API is, and there is
   assert.equal(page.status, 400);
   assert.match(page.text, /Set a password first/u);
 });
+
+test('a browser\'s Allow carries its origin: this site\'s is taken, another site\'s or "null" is refused', async (t) => {
+  // with Referrer-Policy: no-referrer every browser posts the form as Origin: null,
+  // which the cross-site check refuses: the page must not send it
+  const s = await server(t);
+  const { challenge } = pkce();
+  const q = {
+    response_type: 'code', client_id: CLAUDE, redirect_uri: CALLBACK, code_challenge: challenge,
+    code_challenge_method: 'S256', state: 'xyz', scope: 'todos', resource: `${s.base}/mcp`,
+  };
+  const page = await s.call('GET', `/oauth/authorize?${new URLSearchParams(q)}`);
+  assert.equal(page.headers.get('referrer-policy'), 'same-origin');
+  const post = (origin) => {
+    const f = form({ ...q, password: PASSWORD, decision: 'allow' });
+    return s.call('POST', '/oauth/authorize', { raw: f.raw, headers: { ...f.headers, Origin: origin } });
+  };
+  assert.equal((await post('null')).status, 403);
+  assert.equal((await post('https://elsewhere.example')).status, 403);
+  const ok = await post(s.base);
+  assert.equal(ok.status, 302);
+  assert.ok(new URL(ok.headers.get('location')).searchParams.get('code'));
+});
