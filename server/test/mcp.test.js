@@ -286,3 +286,27 @@ test('a browser\'s Allow carries its origin: this site\'s is taken, another site
   assert.equal(ok.status, 302);
   assert.ok(new URL(ok.headers.get('location')).searchParams.get('code'));
 });
+
+test('a code taken to the site\'s root /token is exchanged as at /oauth/token; the token endpoint answers a web page\'s preflight', async (t) => {
+  // Claude has been seen ignoring token_endpoint and posting to /token (anthropics/claude-ai-mcp#1211)
+  const s = await server(t);
+  const { verifier, challenge } = pkce();
+  const q = {
+    response_type: 'code', client_id: CLAUDE, redirect_uri: CALLBACK, code_challenge: challenge,
+    code_challenge_method: 'S256', state: 'xyz', scope: 'todos', resource: `${s.base}/mcp`,
+  };
+  const answer = await s.call('POST', '/authorize', form({ ...q, password: PASSWORD, decision: 'allow' }));
+  assert.equal(answer.status, 302, answer.text);
+  const code = new URL(answer.headers.get('location')).searchParams.get('code');
+  const tokens = await s.call('POST', '/token', form({
+    grant_type: 'authorization_code', code, redirect_uri: CALLBACK, client_id: CLAUDE, code_verifier: verifier, resource: `${s.base}/mcp`,
+  }));
+  assert.equal(tokens.status, 200, tokens.text);
+  assert.equal(tokens.headers.get('access-control-allow-origin'), '*');
+  const r = await rpc(s, tokens.json.access_token, 'tools/list');
+  assert.equal(r.status, 200);
+  const pre = await s.call('OPTIONS', '/oauth/token', { headers: { Origin: 'https://claude.ai', 'Access-Control-Request-Method': 'POST' } });
+  assert.equal(pre.status, 204);
+  assert.match(pre.headers.get('access-control-allow-headers'), /Content-Type/u);
+  assert.equal((await s.call('GET', '/.well-known/openid-configuration')).status, 404, 'not the app\'s page');
+});

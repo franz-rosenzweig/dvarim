@@ -584,8 +584,8 @@ export async function createApp(cfg) {
     return sendPage(res, out.status, out.page);
   }
 
-  async function tokenEndpoint(req, res, method) {
-    if (method !== 'POST') return send(res, 405, { error: 'method not allowed' });
+  async function tokenEndpoint(req, res, method, open = {}) {
+    if (method !== 'POST') return send(res, 405, { error: 'method not allowed' }, open);
     const raw = await readBody(req);
     const type = String(req.headers['content-type'] || '').toLowerCase();
     const form = type.includes('application/json') ? new URLSearchParams(Object.entries(jsonObject(raw)).map(([k, v]) => [k, String(v)])) : new URLSearchParams(raw);
@@ -594,7 +594,7 @@ export async function createApp(cfg) {
     const sent = ['grant_type', 'code', 'redirect_uri', 'client_id', 'code_verifier', 'resource', 'refresh_token', 'scope'].filter((k) => form.has(k)).join(',');
     log(`oauth: token ${out.status === 200 ? 'issued' : `refused (${out.status}): ${out.body.error}: ${out.body.error_description}`}`
       + ` [${form.get('grant_type') || 'no grant_type'}; sent ${sent || 'nothing'}; ${type || 'no content-type'}; ${String(req.headers['user-agent'] || 'no user agent').slice(0, 60)}]`);
-    return send(res, out.status, out.body, { 'Cache-Control': 'no-store', Pragma: 'no-cache' });
+    return send(res, out.status, out.body, { 'Cache-Control': 'no-store', Pragma: 'no-cache', ...open });
   }
 
   /** Who is calling /mcp: an access token from signing in, or one of the
@@ -692,17 +692,39 @@ export async function createApp(cfg) {
       return send(res, out.status, out.body);
     }
     if (path === '/mcp' || path === '/mcp/') return serveMcp(req, res, method);
-    if (path === '/oauth/authorize') return authorize(req, res, url, method);
-    if (path === '/oauth/token') return tokenEndpoint(req, res, method);
+    // Claude has been seen taking a code to the site's root /token (and the person
+    // to /authorize) instead of the endpoints its metadata names
+    // (anthropics/claude-ai-mcp#82, #1211): both answer here too. Public, as a
+    // token endpoint for public clients is, so a web page may call it.
+    const OPEN = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, MCP-Protocol-Version', 'Access-Control-Max-Age': '600' };
+    const oauthPath = ['/oauth/token', '/token', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp',
+      '/.well-known/oauth-authorization-server'].includes(path);
+    if (oauthPath && method === 'OPTIONS') {
+      log(`oauth: preflight for ${path} from ${req.headers.origin || 'no origin'}`);
+      res.writeHead(204, OPEN);
+      return res.end();
+    }
+    if (path === '/oauth/authorize' || path === '/authorize') return authorize(req, res, url, method);
+    if (path === '/oauth/token' || path === '/token') {
+      if (path === '/token') log('oauth: a code came to /token, not /oauth/token');
+      return tokenEndpoint(req, res, method, OPEN);
+    }
     if ((path === '/.well-known/oauth-protected-resource' || path === '/.well-known/oauth-protected-resource/mcp') && (method === 'GET' || method === 'HEAD')) {
-      return send(res, 200, oauth.resourceMetadata(baseUrl(req)), { 'Cache-Control': 'max-age=300' });
+      return send(res, 200, oauth.resourceMetadata(baseUrl(req)), { 'Cache-Control': 'no-store', ...OPEN });
     }
     if (path === '/.well-known/oauth-authorization-server' && (method === 'GET' || method === 'HEAD')) {
-      return send(res, 200, oauth.serverMetadata(baseUrl(req)), { 'Cache-Control': 'max-age=300' });
+      return send(res, 200, oauth.serverMetadata(baseUrl(req)), { 'Cache-Control': 'no-store', ...OPEN });
     }
     if (path === '/dav' || path.startsWith(DAV_PREFIX)) return serveDav(req, res, path === '/dav' ? DAV_PREFIX : path, method);
     if (path === '/.well-known/assetlinks.json' && (method === 'GET' || method === 'HEAD')) return assetlinks(res);
+    if (path.startsWith('/.well-known/') && path !== '/.well-known/assetlinks.json') {
+      log(`unanswered: ${method} ${path} (${String(req.headers['user-agent'] || 'no user agent').slice(0, 60)})`);
+      return send(res, 404, { error: 'not found' });
+    }
     if (method === 'GET' || method === 'HEAD') return serveStatic(req, res, path);
+    // what nothing here answers, said in the log: an app looking somewhere it should not
+    log(`unanswered: ${method} ${path} (${String(req.headers['user-agent'] || 'no user agent').slice(0, 60)})`);
     return send(res, 405, { error: 'method not allowed' });
   }
 
