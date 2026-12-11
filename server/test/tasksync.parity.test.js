@@ -413,3 +413,96 @@ test('a state kept before there was a base: read against ours where it has not m
   assert.ok(kept[start.id].base && kept[renamed.id].base, 'and from then on a base is kept');
   rmSync(root, { recursive: true, force: true });
 });
+
+// ---- reminders as alarms (Reminders and Tasks.org ring them; set there, they come back)
+
+const PHX = 'America/Phoenix';                     // UTC−7 all year: 15:00 there is 22:00Z
+const inPhoenix = (store, dav, root) => new TaskSync(store, dav, { root, tz: PHX });
+const copyOf = (dav, id) => vtodo.unfold(dav.items.get(`/dav/dvarim/${id}.ics`));
+
+/** A reminder as Reminders writes one: the due time in its zone, an alarm then. */
+const remindersAt = (day, hhmm) => (l) => {
+  const ymd = day.replace(/-/gu, ''), [h, m] = hhmm.split(':').map(Number);
+  const utc = `${ymd}T${String(h + 7).padStart(2, '0')}${String(m).padStart(2, '0')}00Z`;   // same day while h < 17
+  if (/^(DUE|DTSTART)/u.test(l)) return `${l.slice(0, l.indexOf(':')).split(';')[0]};TZID=${PHX}:${ymd}T${hhmm.replace(':', '')}00`;
+  if (l.startsWith('TRIGGER')) return `TRIGGER;VALUE=DATE-TIME:${utc}`;
+  return l;
+};
+
+test('a reminder goes as an alarm at its time on its day, with the time on the due date when there is no deadline', async () => {
+  const { root, store, dav } = await setup();
+  const sync = inPhoenix(store, dav, root);
+  const call = store.createTodo({ title: 'Call the bank', when: TODAY, reminder: '15:00' });
+  const form = store.createTodo({ title: 'Send the form', when: TODAY, reminder: '09:30', deadline: '2026-09-25' });
+  const someday = store.createTodo({ title: 'No day yet', reminder: '08:00' });
+  await sync.sync();
+  const a = copyOf(dav, call.id), b = copyOf(dav, form.id), c = copyOf(dav, someday.id);
+  assert.ok(a.includes('DUE:20260919T220000Z') && a.includes('TRIGGER;VALUE=DATE-TIME:20260919T220000Z'));
+  assert.ok(a.includes('BEGIN:VALARM') && a.includes('ACTION:DISPLAY') && a.includes('DESCRIPTION:Call the bank'));
+  assert.ok(!a.some((l) => l.startsWith('X-DVARIM-REMINDER')), 'the alarm says it');
+  assert.ok(b.includes('DUE;VALUE=DATE:20260925') && b.includes('TRIGGER;VALUE=DATE-TIME:20260919T163000Z'), 'the deadline stays the due date');
+  assert.ok(!c.some((l) => l.startsWith('BEGIN:VALARM')) && c.includes('X-DVARIM-REMINDER:08:00'), 'no day, nothing to ring');
+  // read back as sent, it is the same to-do: nothing pulled, nothing written again
+  const again = await sync.sync();
+  assert.equal(again.pulled + again.pushed, 0);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('copies sent before there were alarms are written once more, with one', async () => {
+  const { root, store, dav } = await setup();
+  const t = store.createTodo({ title: 'Call the bank', when: TODAY, reminder: '15:00' });
+  const plain = store.createTodo({ title: 'Water the plants', when: TODAY });
+  await new TaskSync(store, dav, { root, tz: null }).sync();
+  assert.ok(!copyOf(dav, t.id).includes('BEGIN:VALARM'));
+  const r = await inPhoenix(store, dav, root).sync();
+  assert.equal(r.pushed, 1, 'only the one with a reminder');
+  assert.ok(copyOf(dav, t.id).includes('TRIGGER;VALUE=DATE-TIME:20260919T220000Z'));
+  assert.ok(copyOf(dav, plain.id).length);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('a reminder moved, taken off or made in Reminders comes back; an app that drops alarms is not believed', async () => {
+  const { root, store, dav } = await setup();
+  const sync = inPhoenix(store, dav, root);
+  const moved = store.createTodo({ title: 'Call the bank', when: TODAY, reminder: '15:00' });
+  const off = store.createTodo({ title: 'Pick up the parcel', when: TODAY, reminder: '11:00' });
+  const kept = store.createTodo({ title: 'Book the room', when: TODAY, reminder: '10:00' });
+  const saved = store.createTodo({ title: 'Pay the rent', when: TODAY, reminder: '12:00', deadline: '2026-09-21' });
+  await sync.sync();
+  written(dav, moved.id, (x) => asReminders(x, remindersAt('2026-09-20', '16:30')));
+  written(dav, off.id, (x) => asReminders(x, (l) => (/^(DUE|DTSTART)/u.test(l) ? null : l)).replace(/BEGIN:VALARM[\s\S]*?END:VALARM\r\n/u, ''));
+  written(dav, kept.id, asTasksOrg((l) => (/^(BEGIN:VALARM|ACTION|TRIGGER|END:VALARM)/u.test(l) || l.startsWith('DESCRIPTION:Book') ? null : l)));
+  written(dav, saved.id, asReminders);                    // saved again unedited
+  // one made over there, as Reminders writes it: today at a quarter past two
+  const href = '/dav/dvarim/APPLE-1.ics';
+  dav.items.set(href, ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Apple Inc.//macOS 27.2//EN',
+    'BEGIN:VTIMEZONE', `TZID:${PHX}`, 'BEGIN:STANDARD', 'DTSTART:19670101T000000', 'TZOFFSETFROM:-0700', 'TZOFFSETTO:-0700', 'END:STANDARD', 'END:VTIMEZONE',
+    'BEGIN:VTODO', 'UID:APPLE-1', 'SUMMARY:Ring the dentist back', `DTSTART;TZID=${PHX}:20260919T141500`, `DUE;TZID=${PHX}:20260919T141500`,
+    'STATUS:NEEDS-ACTION', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER;VALUE=DATE-TIME:20260919T211500Z', 'END:VALARM',
+    'END:VTODO', 'END:VCALENDAR', ''].join('\r\n'));
+  dav.etags.set(href, 'new');
+  await sync.sync();
+  await store.flush();
+  assert.deepEqual([todo(store, moved.id).when, todo(store, moved.id).reminder, todo(store, moved.id).deadline], ['2026-09-20', '16:30', null]);
+  assert.deepEqual([todo(store, off.id).when, todo(store, off.id).reminder], [TODAY, null], 'the alarm taken off, the day kept');
+  assert.equal(todo(store, kept.id).reminder, '10:00', 'Tasks.org dropping it is no opinion');
+  assert.deepEqual([todo(store, saved.id).when, todo(store, saved.id).reminder, todo(store, saved.id).deadline], [TODAY, '12:00', '2026-09-21']);
+  const adopted = [...store.openTodos()].map(([f, t]) => store.todoJson(t, f)).find((x) => x.title === 'Ring the dentist back');
+  assert.ok(adopted, 'adopted');
+  assert.deepEqual([adopted.when, adopted.reminder, adopted.deadline, adopted.inbox], [TODAY, '14:15', null, false]);
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('an app\'s default alarm on a bare due date is not a reminder anyone set', async () => {
+  const { root, store, dav } = await setup();
+  const sync = inPhoenix(store, dav, root);
+  const t = store.createTodo({ title: 'Wording for the newsletter', deadline: '2026-10-05' });
+  await sync.sync();
+  written(dav, t.id, asTasksOrg((l) => (l === 'END:VTODO'
+    ? 'BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Default Tasks.org description\r\nTRIGGER;RELATED=END:PT0S\r\nEND:VALARM\r\nEND:VTODO' : l)));
+  await sync.sync();
+  await store.flush();
+  assert.equal(todo(store, t.id).reminder, null);
+  assert.equal(todo(store, t.id).when, null);
+  rmSync(root, { recursive: true, force: true });
+});
