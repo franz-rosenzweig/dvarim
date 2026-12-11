@@ -282,6 +282,25 @@ ${this.hasPeople() ? '<label for="name">Name</label><input id="name" name="name"
   }
 }
 
+/** Why verify() said no, for the log: never the token itself. */
+OAuth.prototype.why = function why(token, base) {
+  const m = /^dva_([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/u.exec(String(token || ''));
+  if (!m) return 'malformed';
+  try {
+    const raw = unb64(m[1]);
+    const want = createHmac('sha256', this.key()).update(raw).digest();
+    const given = unb64(m[2]);
+    if (given.length !== want.length || !timingSafeEqual(given, want)) return 'bad signature (signed before the secret changed?)';
+    const p = JSON.parse(raw.toString('utf8'));
+    if (!(Number(p.exp) > now())) return 'expired';
+    if (p.aud !== `${base}/mcp`) return `made for ${p.aud}, but this request is for ${base}/mcp`;
+    if (!this.auth.grant(p.w === undefined ? null : String(p.w), String(p.g))) return 'its connection was removed';
+    return 'none found';
+  } catch {
+    return 'unreadable';
+  }
+};
+
 function safeEqual(a, b) {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));
   return x.length === y.length && timingSafeEqual(x, y);

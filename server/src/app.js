@@ -572,12 +572,14 @@ export async function createApp(cfg) {
     }
     const checked = await oauth.check(params, base);
     if (!checked.ok) {
+      log(`oauth: authorize refused: ${checked.redirect ? new URL(checked.redirect).searchParams.get('error') : checked.error}`);
       if (checked.redirect) { res.writeHead(302, { Location: checked.redirect, 'Cache-Control': 'no-store' }); return res.end(); }
       return sendPage(res, checked.status, plainPage('Can’t connect', checked.error));
     }
     const ask = { ...checked, params };
     if (method === 'GET') return sendPage(res, 200, oauth.page(ask, base));
     const out = oauth.answer(ask, form, base, clientKey(req));
+    log(`oauth: ${out.redirect ? (new URL(out.redirect).searchParams.has('code') ? `allowed, code sent to ${new URL(out.redirect).host}` : 'cancelled') : `not allowed (${out.status})`}`);
     if (out.redirect) { res.writeHead(302, { Location: out.redirect, 'Cache-Control': 'no-store' }); return res.end(); }
     return sendPage(res, out.status, out.page);
   }
@@ -588,6 +590,10 @@ export async function createApp(cfg) {
     const type = String(req.headers['content-type'] || '').toLowerCase();
     const form = type.includes('application/json') ? new URLSearchParams(Object.entries(jsonObject(raw)).map(([k, v]) => [k, String(v)])) : new URLSearchParams(raw);
     const out = oauth.token(form, baseUrl(req));
+    // what was sent, by name only: never a code, a verifier or a token
+    const sent = ['grant_type', 'code', 'redirect_uri', 'client_id', 'code_verifier', 'resource', 'refresh_token', 'scope'].filter((k) => form.has(k)).join(',');
+    log(`oauth: token ${out.status === 200 ? 'issued' : `refused (${out.status}): ${out.body.error}: ${out.body.error_description}`}`
+      + ` [${form.get('grant_type') || 'no grant_type'}; sent ${sent || 'nothing'}; ${type || 'no content-type'}; ${String(req.headers['user-agent'] || 'no user agent').slice(0, 60)}]`);
     return send(res, out.status, out.body, { 'Cache-Control': 'no-store', Pragma: 'no-cache' });
   }
 
@@ -619,7 +625,11 @@ export async function createApp(cfg) {
     if (wait > 0) return send(res, 429, { error: 'too many attempts' }, { 'Retry-After': String(Math.floor(wait) + 1) });
     const who = mcpWho(req, base);
     if (who === undefined) {
-      if (req.headers.authorization) throttle.recordFailure(key);
+      if (req.headers.authorization) {
+        throttle.recordFailure(key);
+        const token = String(req.headers.authorization).replace(/^bearer\s+/iu, '').trim();
+        log(`mcp: token refused: ${token.startsWith('dva_') ? oauth.why(token, base) : 'not a token this server gave'}`);
+      }
       return send(res, 401, { error: 'invalid_token', error_description: 'sign in to Dvarim to use this' }, { 'WWW-Authenticate': oauth.challenge(base) });
     }
     let msg;
