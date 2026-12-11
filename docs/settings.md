@@ -46,7 +46,7 @@ If you run the server, **People** is here too, under the password: your own sign
 
 ## Sync
 
-On the server, Sync is where you let other devices keep their own copy: give each one a name and press **Add a device**, and you get a token for it, shown once. **Remove** stops that device at once. On a device that keeps its own copy, the same pane is where you connect it: **Off**, **A Dvarim server** (the address and the token) or **A WebDAV server: Nextcloud, Synology, and others**, then **Save and sync**. In the Mac and Android apps, which keep a copy of their own, the pane only says which server the app syncs with, because the app set it up, and has **Sync now**. [Sync](syncing.md) goes through it step by step.
+On the server, Sync is where you let other devices keep their own copy: give each one a name and press **Add a device**, and you get a token for it, shown once. **Remove** stops that device at once. Claude shows here too once you've [connected it](claude.md), and **Remove** disconnects it the same way. On a device that keeps its own copy, the same pane is where you connect it: **Off**, **A Dvarim server** (the address and the token) or **A WebDAV server: Nextcloud, Synology, and others**, then **Save and sync**. In the Mac and Android apps, which keep a copy of their own, the pane only says which server the app syncs with, because the app set it up, and has **Sync now**. [Sync](syncing.md) goes through it step by step.
 
 ## Data
 

@@ -84,9 +84,45 @@ not, so no token can make another.
 
 | Method & path | Body | Returns |
 | --- | --- | --- |
-| `GET /api/tokens` | | `{ tokens: [{ name, created }] }`, no hashes |
+| `GET /api/tokens` | | `{ tokens: [{ name, created, connector? }] }`, no hashes; `connector` marks an app connected over `/mcp` |
 | `POST /api/tokens` | `{ name }` | `{ name, token }`, the token shown this once. `409` if the name is taken, `400` if it is empty or odd |
 | `DELETE /api/tokens/{name}` | | `{ removed }`; the token stops working at once |
+
+## Claude and other MCP apps: `/mcp`
+
+Dvarim as an MCP server, for Claude's custom connectors and Claude Code
+(`docs/claude.md`). Streamable HTTP answered with plain JSON: one JSON-RPC
+message per `POST /mcp`, no session id, no event stream, nothing kept between
+requests. It speaks revisions `2025-11-25`, `2025-06-18` and `2025-03-26`,
+starting with `initialize`; an `MCP-Protocol-Version` header naming any other
+answers `400`. The methods are `initialize`, `ping`, `tools/list`,
+`tools/call`, and empty `resources/list` and `prompts/list`; a notification
+answers `202` with no body, and a batch `400`. Every tool is a call or two to
+the same router as `/api/`, for whoever signed in.
+
+Signing in is OAuth 2.1 with PKCE, Dvarim being its own authorization server.
+The app names itself with a client ID metadata document (an https URL whose
+JSON lists its `redirect_uris`), and only hosts in `DVARIM_CONNECTOR_CLIENTS`
+(default `claude.ai,claude.com`) are asked; there is no dynamic registration
+and no client secret. A redirect must be one the document lists, except that a
+loopback one (`localhost`, `127.0.0.1`, `[::1]`) may be on any port.
+
+| Method & path | Body | Returns |
+| --- | --- | --- |
+| `POST /mcp` | a JSON-RPC request | its answer. Signed out: `401` with `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/mcp", scope="todos"`. A browser `Origin` from another host: `403`. Anything but `POST`: `405` |
+| `GET /.well-known/oauth-protected-resource[/mcp]` | | `{ resource: "<base>/mcp", authorization_servers: ["<base>"], scopes_supported: ["todos"], … }` |
+| `GET /.well-known/oauth-authorization-server` | | the server's metadata (RFC 8414), with `client_id_metadata_document_supported: true`, `token_endpoint_auth_methods_supported: ["none"]` and `S256` |
+| `GET /oauth/authorize` | the usual query: `response_type=code`, `client_id`, `redirect_uri`, `code_challenge`, `code_challenge_method=S256`, `state`, `resource`, `scope` | the page that asks for the password, or a page saying why not. A request that is wrong once the app is known goes back to it with `error` |
+| `POST /oauth/authorize` | the same, as a form, with `password`, `name?` and `decision` | `302` back to the app with `code`, `state` and `iss`, or `error=access_denied` for Cancel. A wrong password shows the page again, `401`; throttled as `/api/login` is |
+| `POST /oauth/token` | form: `grant_type=authorization_code` with `code`, `redirect_uri`, `client_id`, `code_verifier`; or `grant_type=refresh_token` with `refresh_token` | `{ access_token, token_type: "Bearer", expires_in: 3600, refresh_token, scope }`. A code works once, for 10 minutes. Each refresh retires the refresh token it was given; an old one gets `invalid_grant` |
+
+The access token (`dva_…`) is signed with the server's secret and names the
+connection; it opens `/mcp` and nothing else. The connection itself is kept in
+`auth.json` beside the device tokens, with only a hash of its refresh token,
+and shows in `GET /api/tokens` as `{ name: "Claude", created, connector: true }`.
+`DELETE /api/tokens/{name}` ends it at once, access token and all. A device
+token (`dvt_…`) also opens `/mcp`, for an MCP client that sends a fixed header.
+With no password set, `/mcp` is open as the rest of the API is.
 
 ## People
 

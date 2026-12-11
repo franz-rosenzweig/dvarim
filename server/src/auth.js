@@ -61,6 +61,7 @@ export function verifyPassword(password, record) {
 }
 
 const now = () => Date.now() / 1000;
+const sha256 = (s) => createHash('sha256').update(s).digest('hex');
 // Which version of the file: every save renames a new one into place, so its
 // inode tells even two saves in the same clock tick apart.
 const mtimeOf = (path) => { try { const st = statSync(path); return `${st.ino}:${st.mtimeMs}:${st.size}`; } catch { return null; } };
@@ -108,10 +109,20 @@ export class Auth {
     } catch { /* half-written: the next request reads it */ }
   }
 
-  /** Tokens as a list, without their hashes: the owner's, or (who) a person's. */
+  /** Tokens as a list, without their hashes: the owner's, or (who) a person's.
+   *  A connector (oauth.js: Claude, signed in with the password) is listed
+   *  among them, so Settings → Sync shows it and removes it the same way. */
   tokenList(who = null) {
-    return Object.entries(this._tokens(who)).map(([name, rec]) => ({ name, created: (rec && rec.created) || null }))
-      .sort((a, b) => (a.name < b.name ? -1 : 1));
+    const tokens = Object.entries(this._tokens(who)).map(([name, rec]) => ({ name, created: (rec && rec.created) || null }));
+    const grants = Object.values(this._grants(who)).map((g) => ({ name: g.name, created: g.created || null, connector: true }));
+    return [...tokens, ...grants].sort((a, b) => (a.name < b.name ? -1 : 1));
+  }
+
+  _grants(who) {
+    if (who === null) return (this.data.grants = this.data.grants || {});
+    const p = this.person(who);
+    if (!p) throw new Error(`no such person: ${who}`);
+    return (p.grants = p.grants || {});
   }
 
   _tokens(who) {
@@ -273,10 +284,66 @@ export class Auth {
 
   removeToken(name, who = null) {
     const tokens = this._tokens(who);
-    if (!(name in tokens)) return false;
-    delete tokens[name];
+    if (name in tokens) {
+      delete tokens[name];
+      this.save();
+      return true;
+    }
+    const grants = this._grants(who);
+    const id = Object.keys(grants).find((k) => grants[k].name === name);
+    if (!id) return false;
+    delete grants[id];
     this.save();
     return true;
+  }
+
+  // ---- connectors: an app such as Claude, let in through OAuth (oauth.js)
+
+  /** A new connection for an app the person allowed: its name in Settings
+   *  (the app's, numbered when there is one already), and the first refresh
+   *  token, returned once; only its hash is kept. */
+  addGrant(who, { client, label }) {
+    const grants = this._grants(who);
+    const taken = new Set([...Object.keys(this._tokens(who)), ...Object.values(grants).map((g) => g.name)]);
+    const base = String(label || 'Connector').replace(/[^\p{L}\p{N} ._'’()-]/gu, '').trim().slice(0, 30) || 'Connector';
+    let name = base;
+    for (let i = 2; taken.has(name); i++) name = `${base} ${i}`;
+    const id = b64(randomBytes(12));
+    const refresh = 'dvr_' + b64(randomBytes(32));
+    grants[id] = { name, client: String(client), created: Math.floor(now()), used: Math.floor(now()), refresh: sha256(refresh) };
+    this.save();
+    return { id, name, refresh };
+  }
+
+  /** A connection, if it is still there: {who, id, grant}, or null. */
+  grant(who, id) {
+    try {
+      const g = this._grants(who)[id];
+      return g ? { who, id, grant: g } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** A refresh token, swapped for a new one: {who, id, grant, refresh}, or
+   *  null when it is not the current one of any connection (used already,
+   *  or the connection was removed). */
+  rotateRefresh(token) {
+    const digest = sha256(String(token || ''));
+    const owners = [[null, this.data.grants], ...Object.entries(this.data.people || {}).map(([k, p]) => [k, p.grants])];
+    for (const [who, grants] of owners) {
+      for (const [id, g] of Object.entries(grants || {})) {
+        const want = Buffer.from(String(g.refresh || ''));
+        const have = Buffer.from(digest);
+        if (want.length !== have.length || !timingSafeEqual(want, have)) continue;
+        const refresh = 'dvr_' + b64(randomBytes(32));
+        g.refresh = sha256(refresh);
+        g.used = Math.floor(now());
+        this.save();
+        return { who, id, grant: g, refresh };
+      }
+    }
+    return null;
   }
 
   tokenNames() {
